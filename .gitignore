@@ -1,0 +1,4 @@
+.codex-attachments/
+references/upstream/
+.esphome/
+secrets.yaml
