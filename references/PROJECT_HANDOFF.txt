@@ -1,0 +1,143 @@
+MITSUBISHI CN105 STANDALONE ROOM CONTROLLER
+Codex engineering handoff | 2026-11-27
+
+1. OBJECTIVE AND USER REQUIREMENTS
+
+Develop a custom, single-PCB Mitsubishi indoor-unit controller that allows one physical Mitsubishi MHK2 wall thermostat (via its wireless receiver, MRC2; verify exact kit/model) to operate one or two indoor cassettes, without any dependency on Home Assistant (HA), Ethernet, Wi-Fi, MQTT, the internet or another controller. HA is a supervisory interface only. The thermostat must work with the network cable physically unplugged.
+
+Equipment being installed:
+- Outdoor unit: Mitsubishi MXZ-SM48NLHZ, quantity 1.
+- Indoor units: SLZ-AF12NL, quantity 4; SLZ-AF09NL, quantity 1.
+- Three rooms: two large rooms each containing two 12k cassettes; one small room containing a single 9k cassette.
+- One physical thermostat per room, preferably MHK2 (three total); confirm contractor's intended controller and compatibility with the exact NL series.
+- Cassettes in each large room are approximately 20-30 ft apart and served by the same system/branch box. Shared upstream AC power is NOT proof of a shared safe DC reference.
+- Identical board for all rooms; leave the secondary port unused and disable it in firmware for the small room.
+- Hardwired Ethernet for HA; no PoE, no backup battery, no network-supplied power. Prefer power from primary cassette's CN105 only. If primary loses power, loss of controller and secondary thermostat control is acceptable; verify safe secondary behavior and recovery.
+- Preserve automatic hardware fallback from MHK2 receiver to primary cassette if ESP32 stops functioning, and retain factory-style connectors for a manual bypass if the entire custom PCB fails. Secondary cassette need not remain controllable during fallback, but its actual behavior must be characterized (it may continue at its last settings, not necessarily turn off).
+- Clean assembly: one manufactured PCB, three factory-compatible CN105 connectors, one RJ45 port, onboard ESP32 module and integrated Ethernet module, no separate Olimex board or internal ribbon cable. Native USB programming preferred.
+
+This is a prototype, unsupported third-party Mitsubishi control configuration. Do not represent it as OEM-approved or as production-ready. The user wants Codex to start engineering the project, not to place an order automatically.
+
+2. UPSTREAM PROJECTS AND REFERENCE MATERIAL
+
+Start from the existing mUART Failsafe project rather than designing the bypass circuit from scratch. Retrieve and inspect the actual repository and history, licenses, schematics, PCB, BOM/CPL, firmware and test documents. Pin an upstream commit and preserve an unmodified reference copy.
+
+- mUART Failsafe root: https://forge.km6g.us/kpfleming/muart-failsafe
+- Olimex UEXT branch (historical design baseline): https://forge.km6g.us/kpfleming/muart-failsafe/src/branch/olimex-uext
+- Production files: https://forge.km6g.us/kpfleming/muart-failsafe/src/branch/olimex-uext/production
+- Level shifting redesign branch (review differences and maturity; do not assume newer is better): https://forge.km6g.us/kpfleming/muart-failsafe/src/branch/level-shifting-redesign
+- MSP430 firmware branch: https://forge.km6g.us/kpfleming/muart-failsafe/src/branch/firmware
+- mUART ESPHome components: https://github.com/muart-group/esphome-components
+- mUART thermostat configuration: https://muart-group.github.io/user/configuration/thermostat
+- Mahtanar hardware/firmware reference: https://github.com/tinwer-group/mahtanar
+- Advanced CN105 component: https://github.com/echavet/MitsubishiCN105ESPHome
+- Alternative thermostat proxy/emulation reference: https://github.com/Kirbyrc/MitsubishiCN105ESPHome-Remote
+- Native ESPHome CN105: https://esphome.io/components/climate/mitsubishi_cn105/
+- ESPHome Ethernet: https://esphome.io/components/ethernet/
+- WIZnet WIZ-IP55: https://docs.wiznet.io/Product/Modules/Ethernet-Module/wizip55
+- WIZnet WIZ850io: https://docs.wiznet.io/Product/Modules/Ethernet-Module/wiz850io
+- Espressif hardware guidelines: https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32s3/
+- JLCPCB programming service: https://jlcpcb.com/help/article/pcba-programming-service
+- MHK2 installation manual: https://www.mitsubishitechinfo.ca/sites/default/files/IM_MHK2_33-00446EFS_B_Rev.%2010_19.pdf
+- Outdoor installation manual (verify exact revision/model): https://s3.amazonaws.com/fam.s3.2/damprod/Original/10160/Mitsu_MXZSMNLNLHZ_Series_install.pdf
+- Locate Mitsubishi SLZ-AF NL series service manual OCH857 and exact model submittals/accessory compatibility documents through Mitsubishi's technical library. Verify the CN105 implementation, connector assignment and available power, including 5 V/12 V rails, before choosing an electrical design.
+
+Links are leads from the prior design discussion, not a substitute for inspecting current primary-source files. Record successful URLs, commit hashes, document revisions and page numbers. If a repo or branch cannot be accessed, report that instead of inventing its contents. Do not treat prior conversational pinouts or power estimates as approved engineering data.
+
+3. TARGET ARCHITECTURE
+
+                  MHK2 WALL THERMOSTAT
+                          | RF
+                   MHK2 RECEIVER
+                          | CN105
+                  +-------+-----------------------+
+                  | Custom single PCB             |
+                  | independent hardware bypass   |
+                  | ESP32-S3 (3 independent UARTs) |--- RJ45 Ethernet --> HA (optional)
+                  | primary domain + isolated     |
+                  | secondary interface           |
+                  +-----+-------------------+------+
+                        |                   |
+                   CN105 primary       CN105 secondary (20-30 ft)
+                        |                   |
+                   SLZ-AF12NL          SLZ-AF12NL
+                   (power source)      (independent DC domain)
+
+For the small room use only the primary connection to SLZ-AF09NL.
+
+Normal operation: ESP32 handles independent full-duplex communication with MHK2 receiver and each cassette. MHK2 sees one logical indoor unit (primary cassette is the authoritative feedback source initially). ESP32 synchronizes desired settings to both cassettes and independently polls/validates their state. Do not wire TX outputs together or pass competing responses to the receiver. Use a separate UART session for each cassette. Do not blindly copy all packets to the follower without handling acknowledgments, initialization, polling and recovery.
+
+Fallback: hardware bypass connects MHK2 receiver directly to primary cassette when ESP32 is unpowered, crashed, held in reset, or no longer healthy. Preserve the original upstream behavior where applicable, including the heartbeat and safe power sequencing, after reviewing the actual schematic and MSP430 code. Avoid a software-only bypass. The fallback path must be able to operate independently of the ESP32 regulator and ESP32 pins; verify the actual upstream topology rather than assuming the old design achieves every failure mode. No additional automatic secondary bypass is required. Physically unplugging the PCB and reconnecting the receiver to primary cassette must restore stock wiring without custom adapters or modifying the Mitsubishi harness.
+
+4. HARDWARE DESIGN REQUIREMENTS
+
+4.1 MCU and Ethernet
+- Candidate ESP32-S3-WROOM-1-N8 module (or appropriate currently available industrial-rated variant). Three hardware UARTs plus native USB Serial/JTAG allow independent serial channels without sharing the programming UART. Verify GPIO availability, strapping pins, USB GPIOs, flash/PSRAM reservations, boot states and SPI assignments. Do not reuse the prior Olimex UEXT pin map; this is a new integrated layout.
+- Prefer an integrated W5500 SPI Ethernet subassembly, e.g. WIZ-IP55 (controller/PHY/magnetics/RJ45 integrated) or WIZ850io. Verify datasheet, exact footprint/pinout, voltage/current, SPI IRQ/reset requirements, availability, assembly method, mechanical clearances, and ESPHome compatibility. If these are impractical, propose an established W5500 plus MagJack reference design or another documented Ethernet module. Do not choose an unreleased part simply because it is compact.
+- Native USB-C for firmware flashing/debugging, boot/reset access, programming/test pads, necessary CC resistors and ESD protection. Prevent USB power from backfeeding CN105 or creating an unsafe ground path; define bench/field programming procedure. Do not connect a grounded computer to an unverified energized cassette reference.
+- No PoE circuitry or independent network power. No requirement for Wi-Fi; disable radio functionality if appropriate. Keep antenna clearance per module guidance if a module with PCB antenna is used.
+
+4.2 Power and grounding -- gating item
+- Candidate supply: primary CN105 nominal 12 V rail -> efficient regulated 3.3 V rail for ESP32 and Ethernet (and any other rails required by the selected components). Confirm the actual connector voltage, tolerance, current rating, inrush, and whether OEM allows combined MHK2 plus accessory loads on the exact SLZ-AF NL models. Do not infer allowable current from unrelated Wi-Fi adapters or other Mitsubishi models.
+- Pass primary cassette supply through to MHK2 receiver according to OEM connector requirements. Keep receiver and bypass supply independent of ESP32 power faults where possible. Analyze protection/current limiting so an ESP power short cannot disable the receiver/bypass by collapsing CN105.
+- Calculate worst-case input current and startup/inrush, not just typical consumption; use vendor max ratings or measured loads, regulator efficiency and thermal derating. Include ESP32, Ethernet link/traffic, bypass logic, level shifters, receiver and secondary isolation loads. Test at cold startup and worst-case load. If CN105 power budget cannot be verified, stop before connecting to the equipment and present a low-power design or separately powered alternative for user approval. Do not silently revert to PoE.
+- Do not parallel DC rails or grounds of two indoor units. Ethernet transformer isolation does not automatically solve all shield/chassis or USB grounding problems. Review chassis/shield and protective-earth references and document chosen treatment.
+
+4.3 CN105 physical and electrical interface
+- Three keyed OEM-compatible connectors labeled MHK2 / PRIMARY / SECONDARY. Candidate JST PA 5-position family: PAP-05V-S cable housing and compatible board headers; independently verify actual series, mating orientation, wire pin numbering and terminal compatibility against the original project and equipment. Do not trust connector photo orientation or an inferred pinout. Maintain drop-in factory harness bypass.
+- Verify signal levels, inversion, idle state, direction and voltage domains. Reverse-engineered CN105 commonly uses 2400 baud, 8E1 UART, but confirm actual settings and interface topology. Use suitable unidirectional level translation and power-off protection; avoid unsafe backfeeding, bus contention, and boot-time spurious commands.
+- For secondary cassette, galvanically isolate serial channels and keep its power/ground domain separate. Candidate bidirectional-direction digital isolator (e.g. ISO6721 family, one channel each direction); confirm suffix, direction, fail-safe output states, supply range, decoupling and isolation rating. Choose topology after studying the original circuit. Each side must have a valid supply/reference, without tying cassette grounds together. Define creepage/clearance and protection from transients and ESD.
+- 20-30 ft secondary run is single-ended CN105 if a direct OEM-style harness is used; low baud rate alone does not guarantee immunity in an industrial facility. Evaluate shielded/twisted pairs with defined return references, cable capacitance, signal edges, noise, shield termination and error recovery. Test full 30 ft (or longer margin) before accepting. If unacceptable, propose a small remote differential RS-422 endpoint (full duplex, isolated as appropriate) and explain the trade-off against the single-PCB objective. Do not assert an OEM cable length limit unless documented.
+- Keep hazardous mains circuitry out of this board; do not assume control board reference is safe to touch or grounded. Any energized measurements/installation should use suitable isolated instrumentation and qualified personnel.
+
+4.4 Bypass
+- Reuse and validate the upstream MSP430 hardware failsafe circuit and its firmware if appropriate; previous discussion identified MSP430FR2000IPW16 and an approximately 4-second heartbeat timeout, but these details require verification against the selected revision. Preserve original code if functionality remains unchanged; document any modifications. Ensure bypass can operate on the primary supply when ESP32 rail is off or faulted.
+- Heartbeat must represent a functioning primary-control task, not simply an unconditional timer toggling while application is hung. Avoid repeated bypass oscillation during boot/recovery. Confirm boot, reset, unplugged MCU, power brownout, OTA interruption, stalled communication and recovery behavior. Determine if a bypass circuit component or short could impede manual fallback.
+- Preserve MSP430 programming pads and provide the exact flashing tool/procedure. JLCPCB programming support for Spy-Bi-Wire is not confirmed. Include compiled HEX, source/license, programming instructions, and fixture/test pad pinout. If factory programming unavailable, document local programmer option and cost before order. No need to invent new bypass firmware if original is sufficient.
+
+5. STANDALONE FIRMWARE AND HA INTEGRATION
+
+- Start with mUART ESPHome, because it already has thermostat/heat pump communication support. Inspect actual current schemas and code for multiple component instance support, thermostat feedback, external temperature support, Ethernet compatibility, and concurrent UART usage. Do not assume that defining two components is enough or that every telemetry feature is present on the exact Mitsubishi models.
+- Prefer existing component instances plus local ESPHome automations/lambdas for synchronization if adequate. If the follower cannot receive required commands/remote temperature or robustly recover, implement a minimal maintainable extension to mUART rather than rewriting the entire CN105 stack. Preserve upstream attribution and license. Pin working ESPHome and component versions; create reproducible build instructions.
+- One logical room climate control in HA and separate per-cassette diagnostics. Physical thermostat and room-level HA commands both update the room desired state and must be reflected consistently at the MHK2. Define precedence (last valid intentional room command, with physical thermostat usable at all times); avoid feedback loops or repeatedly restoring stale setpoints. Follower does not independently override room desired state. Retain ability to diagnose/disable the follower through a deliberate maintenance mode if safe.
+- Sync mode, on/off, setpoint, supported fan/vane settings, and external room temperature if actually supported. The two indoor units retain their own native equipment control/protection. Confirm whether MHK2 measured temperature is available/forwardable and whether both cassettes can use it; do not substitute cassette temperatures without documenting behavior. Handle unavailable/stale remote temperature and each unit's supported ranges/features. Do not require matched HVAC action states; each unit may modulate independently.
+- Primary is thermostat feedback source. Never return fake acknowledgments or fabricate temperature/fault data. Any secondary fault should be exposed to HA; only present it on MHK2 if protocol support is verified and behavior is defined. Explicitly handle primary unavailable, secondary unavailable, reconnect, reset, packet timeout, checksum failure, settings divergence, and follower re-sync after boot. Verify actual controller behavior if secondary is disconnected or if primary power is lost. No safety or compressor interlocks are to be overridden.
+- HA over local Ethernet using ESPHome native API, no MQTT/cloud dependency. Disable API reboot_timeout and any network/Wi-Fi/Ethernet offline restart logic as supported by the actual ESPHome release. Keep hardware watchdog/health checks enabled. Do not block initialization or local control waiting for DHCP, link, HA or time synchronization. Network retries and OTA must not disrupt thermostat control beyond intentional firmware restart/bypass.
+- Expose per-cassette availability, reported setpoint, room/inlet temperature, mode, fan/vane and operating state, errors and diagnostics if supported; expose outdoor/compressor/energy telemetry only if the particular unit reports it, with clear semantics. Avoid double-counting shared outdoor unit energy/telemetry. Also expose bypass/heartbeat status where actually measurable, communication age/error counters, firmware version and sync status.
+- All three room configurations should share the same firmware logic and board. Provide two-cassette and single-cassette configurations with unique device names, secrets placeholders, and no hardcoded credentials.
+
+6. EXECUTION PLAN AND REQUIRED DELIVERABLES
+
+The user typically works with Codex on Ubuntu 24.04. Inspect current machine/repository environment; use a new dedicated project directory, not an unrelated existing repository. Do not modify HA production configurations, buy components or order PCBs without explicit authorization. Use KiCad native editable project files and CLI validation; if KiCad or build dependencies are missing, report and install only as permitted in the working environment. Prefer incremental commits and preserve rollback.
+
+Phase A -- feasibility and upstream audit (START HERE):
+1. Fetch original mUART hardware branches/firmware and current mUART ESPHome source. Record upstream revisions, licenses, known bugs, actual schematic pinout and bypass operation, required signals, voltage domains and BOM. Compare stable vs redesign branches.
+2. Obtain exact equipment service documentation, power spec evidence, receiver pinout and connector information. Clearly label confirmed vs unconfirmed claims. Check actual UART and GPIO mapping and Ethernet module choices with vendor datasheets. Determine whether a single ESPHome device can implement the required three UART roles and local synchronization; build a minimal config or code experiment if feasible.
+3. Produce DESIGN_REVIEW.md: annotated block schematic, recommended architecture, evidence table, selected parts, complete power budget, ground/isolation domains, bypass failure-mode analysis, risks/open issues, and specific questions/measurements needed from user. If power data missing, keep it a clearly labeled gate, not an invented current limit. Present alternatives only where relevant. Do not stop at generic advice: create the workspace and actual audit/engineering files, and report concrete progress.
+
+Phase B -- schematic and firmware prototype:
+4. Fork/derive editable KiCad project, retaining the upstream bypass circuitry where verified. Integrate MCU, Ethernet, power, USB and third isolated CN105. Create schematics, BOM with actual manufacturer PNs and LCSC/JLC part numbers where available, footprints, net/pin mapping, test points, and mounting/enclosure plan. Keep all upstream license obligations. Check symbol-to-footprint pin correspondence manually against datasheets.
+5. Write a minimal standalone firmware build with simulated or test UART endpoints, one/two cassette configurations, state synchronization and independent telemetry. Compile both. Test timing, error handling, boot and network-loss behavior using unit/integration tests or serial emulation where possible. Record what has and has not been physically tested.
+6. Run ERC and review every warning; produce schematic PDF or readable render and peer-review checklist. Do not proceed to PCB manufacturing output until critical design issues are resolved or explicitly identified as prototype-only risks.
+
+Phase C -- layout and assembly package:
+7. Develop compact, manufacturable layout (choose layer count from actual reference design/return paths and isolation requirements). Place RJ45 and three JST ports for access, USB and boot/reset accessible, appropriate mounting holes, silkscreen labels, input protection, decoupling, thermal layout and isolation separation. Include programming/test pads. Review connector keying and mating harness clearance in 3D/mechanical views.
+8. Run KiCad ERC/DRC, check nets and footprint pinouts, inspect Gerbers and assembly placement/orientation. Generate source project, schematic/PCB drawings, Gerber/drill ZIP, BOM, CPL, assembly notes, STEP model where feasible, firmware binary/HEX and programming instructions. Confirm actual JLCPCB assembly stock, through-hole/extended-part availability, placement requirements and assembly/programming costs. Do not fabricate a confirmed quote or claim programmed delivery unless verified.
+9. Prepare small prototype order package, suggested 2-5 boards subject to user approval. Do not actually submit or place an order. Production deployment is three boards with optional spares, only after prototype validation.
+
+Phase D -- bench acceptance and commissioning (physical testing by user/qualified technician):
+10. Test unconnected board with current-limited isolated lab supply, dummy/serial-emulated endpoints and actual MCU firmware. Verify rails, inrush, consumption, thermal behavior, logic levels, startup pin states, bypass continuity/operation, secondary isolation, no backfeed and USB/ethernet grounding behavior. Establish safe test procedures and pass/fail criteria before connection to equipment.
+11. Validate MHK2+primary on the bench/approved test installation, then add follower and full-length harness. Test all settings, bidirectional HA synchronization, cassette fault/reset/reconnect, repeated power cycles, Ethernet physically unplugged, HA offline for prolonged duration, network reconnect, ESP32 reset/power loss/heartbeat failure, manual bypass and recovery. Record actual secondary state during loss of control and ensure it is acceptable; do not assume it turns off.
+12. Only after satisfactory bench testing and electrical review, commission one large room, then reproduce for the remaining rooms. No claim of guaranteed first-revision success or warranty compatibility. Budget for iteration.
+
+Suggested repository layout:
+  README.md
+  DESIGN_REVIEW.md
+  references/ (upstream commits, document links, licenses, audit notes)
+  hardware/ (KiCad project, symbols, footprints, schematics, layout)
+  firmware/ (ESPHome configs, pinned dependencies, local components/tests)
+  manufacturing/ (release-specific generated artifacts, not hand-edited)
+  tests/ (protocol fixtures, bench procedure, results)
+  docs/ (wiring, manual bypass, programming, installation, changelog)
+
+Immediate instruction to Codex: execute Phase A and begin a concrete Phase B prototype where the verified evidence permits. Prioritize retaining the existing hardware failsafe design, verifying CN105 power and signals, and proving three independent UARTs plus standalone synchronization. Report findings, blockers, files created, tests run and what remains unverified. Do not produce an order-ready claim from a merely conceptual diagram, untested schematic, successful firmware build, or passing ERC/DRC alone.

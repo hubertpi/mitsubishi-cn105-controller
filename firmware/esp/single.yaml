@@ -1,0 +1,5 @@
+substitutions:
+  room_name: cn105-single
+  room_label: Single cassette
+packages:
+  board: !include common.yaml

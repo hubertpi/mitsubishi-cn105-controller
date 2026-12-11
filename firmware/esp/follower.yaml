@@ -1,0 +1,49 @@
+uart:
+  - id: secondary
+    tx_pin: GPIO8
+    rx_pin: GPIO9
+    baud_rate: 2400
+    parity: EVEN
+    rx_full_threshold: 1
+room_bridge:
+  secondary: secondary
+binary_sensor:
+  - platform: template
+    name: Secondary online
+    lambda: return id(bridge).secondary_online();
+  - platform: template
+    name: Secondary settings in sync
+    lambda: return id(bridge).in_sync();
+sensor:
+  - platform: template
+    name: Secondary reported setpoint
+    unit_of_measurement: °C
+    update_interval: 5s
+    lambda: return id(bridge).secondary_setpoint();
+  - platform: template
+    name: Secondary inlet temperature
+    unit_of_measurement: °C
+    update_interval: 5s
+    lambda: return id(bridge).secondary_temp();
+  - platform: template
+    name: Secondary mode code
+    update_interval: 5s
+    lambda: return id(bridge).secondary_mode();
+  - platform: template
+    name: Secondary equipment error code
+    update_interval: 10s
+    lambda: return id(bridge).secondary_error();
+  - platform: template
+    name: Secondary operating flag
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(bridge).operating(true);
+switch:
+  - platform: template
+    name: Follow room settings
+    optimistic: true
+    restore_mode: ALWAYS_ON
+    turn_on_action:
+      - lambda: id(bridge).enable_follower(true);
+    turn_off_action:
+      - lambda: id(bridge).enable_follower(false);

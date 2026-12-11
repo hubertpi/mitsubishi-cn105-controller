@@ -1,0 +1,6 @@
+substitutions:
+  room_name: cn105-dual-a
+  room_label: Dual cassette A
+packages:
+  board: !include common.yaml
+  follower: !include follower.yaml

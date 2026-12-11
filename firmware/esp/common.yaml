@@ -1,0 +1,86 @@
+esphome:
+  name: ${room_name}
+  friendly_name: ${room_label}
+  on_boot:
+    priority: 805
+    then:
+      - lambda: id(primary_hub).set_uart_parent(id(bridge));
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+api:
+  reboot_timeout: 0s
+  encryption: {}
+provisioning:
+  timeout: 5min
+ethernet:
+  type: W5500
+  clk_pin: GPIO12
+  mosi_pin: GPIO11
+  miso_pin: GPIO13
+  cs_pin: GPIO10
+  interrupt_pin: GPIO15
+  reset_pin: GPIO14
+uart:
+  - id: mhk
+    tx_pin: GPIO4
+    rx_pin: GPIO5
+    baud_rate: 2400
+    parity: EVEN
+    rx_full_threshold: 1
+  - id: primary
+    tx_pin: GPIO6
+    rx_pin: GPIO7
+    baud_rate: 2400
+    parity: EVEN
+    rx_full_threshold: 1
+mitsubishi_cn105:
+  id: primary_hub
+  uart_id: primary
+  update_interval: 5s
+  telemetry_request_min_interval: 30s
+climate:
+  - platform: mitsubishi_cn105
+    mitsubishi_cn105_id: primary_hub
+    name: Room
+    on_control:
+      - lambda: id(bridge).arm_ha();
+external_components:
+  - source: components
+room_bridge:
+  id: bridge
+  receiver: mhk
+  primary: primary
+  heartbeat_pin: GPIO16
+binary_sensor:
+  - platform: template
+    name: Thermostat link healthy
+    lambda: return id(bridge).active();
+
+
+sensor:
+  - platform: template
+    name: Serial frame errors
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(bridge).errors();
+  - platform: template
+    name: Serial transaction timeouts
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(bridge).timeouts();
+
+  - platform: template
+    name: Primary equipment error code
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(bridge).primary_error();
+  - platform: template
+    name: Primary operating flag
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(bridge).operating(false);
