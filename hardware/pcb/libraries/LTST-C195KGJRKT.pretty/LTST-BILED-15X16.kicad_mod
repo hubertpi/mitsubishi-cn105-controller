@@ -1,0 +1,164 @@
+(footprint "LTST-BILED-15X16"
+	(version 20240108)
+	(generator "pcbnew")
+	(generator_version "8.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0 -2 0)
+		(layer "F.SilkS")
+		(uuid "6c4efe9b-ccae-4c00-9289-4bf11073c6a8")
+		(effects
+			(font
+				(size 0.787402 0.787402)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "LTST-BILED-15X16"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(uuid "56e9ff6d-ebdc-41ff-8510-d4892313003e")
+		(effects
+			(font
+				(size 0.787402 0.787402)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Footprint" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "65c98be2-f73e-406f-99fa-d63d8e0c68e6")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "70dba662-4e26-4369-abfd-078106111fc5")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "84c32327-5c52-4b0c-a496-ade4d18f7824")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start -1.5 -0.15)
+		(end -1 -0.15)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "384c58a0-05a3-4146-afb6-a03f1c821022")
+	)
+	(fp_line
+		(start -1.25 0.15)
+		(end -1.5 -0.15)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "19d75d75-583f-4be5-a61a-76522a7d7fb9")
+	)
+	(fp_line
+		(start -1 -0.15)
+		(end -1.25 0.15)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "1e5cc2b4-5547-4001-9b01-626093ed8b6c")
+	)
+	(fp_line
+		(start 1 -0.15)
+		(end 1.5 -0.15)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "a23f94ba-89fd-48b1-81f7-6624eab69451")
+	)
+	(fp_line
+		(start 1.25 0.15)
+		(end 1 -0.15)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "eb70a64f-1960-49da-a00e-f60659012e21")
+	)
+	(fp_line
+		(start 1.5 -0.15)
+		(end 1.25 0.15)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "ecd25d61-9538-4ddb-a5e8-bcbd197f480f")
+	)
+	(pad "P$1" smd rect
+		(at 0.43 -0.725)
+		(size 0.55 0.85)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(solder_mask_margin 0.05)
+		(uuid "303a076b-63e2-4bc0-86e3-302268e963cb")
+	)
+	(pad "P$2" smd rect
+		(at -0.43 -0.725)
+		(size 0.55 0.85)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(solder_mask_margin 0.05)
+		(uuid "a13c7e8a-8db4-4ff7-92c1-ce958585fcaa")
+	)
+	(pad "P$3" smd rect
+		(at 0.43 0.725)
+		(size 0.55 0.85)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(solder_mask_margin 0.05)
+		(uuid "a53c923f-c381-48fd-a871-954192aa41e3")
+	)
+	(pad "P$4" smd rect
+		(at -0.43 0.725)
+		(size 0.55 0.85)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+		(solder_mask_margin 0.05)
+		(uuid "9a2fb1a3-045f-40c4-888a-27944c9da782")
+	)
+	(model "${KIPRJMOD}/libraries/LTST-C195KGJRKT.3dshapes/LTST-C195KGJRKT.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz -90 0 0)
+		)
+	)
+)

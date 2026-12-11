@@ -1,0 +1,9 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "CN105")(type "KiCad")(uri "${KIPRJMOD}/CN105.kicad_sym")(options "")(descr "CN105 project components"))
+  (lib (name "MSP430FR2000IRLLR")(type "KiCad")(uri "${KIPRJMOD}/libraries/MSP430FR2000IRLLR.kicad_sym")(options "")(descr ""))
+  (lib (name "MSP430FR2000IPW16")(type "KiCad")(uri "${KIPRJMOD}/libraries/MSP430FR2000IPW16.kicad_sym")(options "")(descr ""))
+  (lib (name "S05B-PASK-2")(type "KiCad")(uri "${KIPRJMOD}/libraries/S05B-PASK-2.kicad_sym")(options "")(descr ""))
+  (lib (name "SN74LVC2G53DCT3")(type "KiCad")(uri "${KIPRJMOD}/libraries/SN74LVC2G53DCT3.kicad_sym")(options "")(descr ""))
+  (lib (name "LTST-C195KGJRKT")(type "KiCad")(uri "${KIPRJMOD}/libraries/LTST-C195KGJRKT.kicad_sym")(options "")(descr ""))
+)

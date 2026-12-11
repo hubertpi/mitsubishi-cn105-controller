@@ -12,7 +12,7 @@ MHK2 receiver <== primary-domain bypass ==> primary cassette
                 secondary cassette (separate power and return)
 ```
 
-Primary CN105 supplies the receiver and bypass, subject to model-specific electrical limits. A protected branch would feed the ESP32/Ethernet regulator. Preserve the original receiver harness for direct manual reconnection to the primary. Secondary CN105 is optional and its cassette-side signals and supply must stay inside its own reference domain. Evaluate secondary local rail capacity or isolated DC/DC from primary with explicit budget impact. Review Ethernet shield/chassis and USB ground paths separately. Bench programming uses separate isolated bench power with cassette harnesses disconnected until the field programming arrangement is verified.
+Primary CN105 supplies the receiver and bypass, subject to model-specific electrical limits. A protected branch feeds the ESP32 and Ethernet regulator. Preserve the original receiver harness for direct manual reconnection to the primary. The optional secondary CN105 supplies 5 V and ground for the cassette-facing UART circuitry in its own reference domain. Review Ethernet shield/chassis and USB ground paths separately. Bench programming uses separate isolated bench power with cassette harnesses disconnected until the field programming arrangement is verified.
 
 ## Evidence and part candidates
 
@@ -26,6 +26,10 @@ Primary CN105 supplies the receiver and bypass, subject to model-specific electr
 | Secondary isolation | ISO6721 candidate with one channel each way. | Verify idle-high behavior on both powered/unpowered sides, input levels, translators, supply sequencing, protection and 30 ft noise margin. Test with representative cable before committing to single-ended. |
 
 ## Power budget and equipment connection gate
+
+The user approved assuming adequate primary CN105 12 V capacity for design. See the [power and bypass circuit draft](hardware/POWER_AND_BYPASS.md) and [editable KiCad draft](hardware/pcb/README.md). Actual rail behavior is an equipment acceptance check.
+
+A CN105-powered ESP is an established approach. mUART documents both using the 5 V rail and bucking the 12 V rail to 3.3 V. Mahtanar provides a CN105 controller with a second port for the MHK2 receiver. Use primary CN105 12 V with a buck regulator as the schematic starting point for the host branch, while retaining independent bypass power. Use the same primary-powered configuration in all rooms, with the secondary port disabled in the single-cassette room. The remaining validation is the combined receiver, ESP32-S3, W5500, bypass and isolation load on the exact indoor boards, including cold-start droop and whether the receiver stays online under a host power fault. This gates connecting the prototype to the cassette. Schematic drafting and isolated bench testing can proceed in parallel. [mUART power guidance](https://muart-group.github.io/user) · [Mahtanar hardware and MHK2 support](https://github.com/tinwer-group/mahtanar)
 
 | Load | Rail / accounting | Evidence required |
 | --- | --- | --- |

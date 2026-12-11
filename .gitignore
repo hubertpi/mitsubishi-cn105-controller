@@ -2,3 +2,7 @@
 references/upstream/
 .esphome/
 secrets.yaml
+
+.cn105-build/
+.venv-cn105/
+__pycache__/
